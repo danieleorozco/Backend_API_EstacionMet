@@ -1,0 +1,3119 @@
+{
+	"info": {
+		"_postman_id": "3b7f6f0c-2c8e-4f0b-9a55-7d1f4f0f5e21",
+		"name": "EstacionMet - SEM5",
+		"description": "Pruebas del backend local FastAPI + MySQL con autenticación JWT de dispositivos IoT (SEM5).\n\n**Cómo ejecutarla**\n\n1. Inicie la API (`python -m uvicorn main:app`) con los dispositivos de demostración registrados (vea el README).\n2. Copie `EstacionMet.postman_environment.json` como `EstacionMet.local.postman_environment.json` y escriba allí las claves reales y el token expirado. Ese archivo no se sube a Git.\n3. Ejecute las carpetas en orden: las primeras peticiones guardan los tokens y los `id` que usan las siguientes.\n\nCon Newman: `npx newman run postman/EstacionMet.postman_collection.json -e postman/EstacionMet.local.postman_environment.json`\n\n**Códigos de estado**\n\n| Código | Significado en esta API |\n|---|---|\n| 200 | Consulta o actualización correcta |\n| 201 | Medición creada |\n| 401 | Autenticación inválida: credenciales incorrectas, dispositivo inactivo, token ausente, alterado o expirado |\n| 403 | El dispositivo no tiene el permiso requerido |\n| 404 | El registro no existe o pertenece a otro dispositivo |\n| 422 | Datos inválidos: campos incompletos, tipos incorrectos o valores fuera de rango |\n\nCada petición incluye su descripción, sus pruebas y un ejemplo guardado de la respuesta JSON.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Autenticación",
+			"description": "Obtener el JWT con credenciales válidas y rechazo de credenciales incorrectas, dispositivos inactivos y permisos pedidos por el cliente.",
+			"item": [
+				{
+					"name": "1.1 Token válido ESP32-01 (JSON)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 200', () => pm.response.to.have.status(200));",
+									"const json = pm.response.json();",
+									"const partes = json.access_token.split('.');",
+									"let b64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');",
+									"b64 += '='.repeat((4 - b64.length % 4) % 4);",
+									"const carga = JSON.parse(atob(b64));",
+									"pm.test('Devuelve el token y su vigencia', () => {",
+									"    pm.expect(json.access_token).to.be.a('string').and.not.empty;",
+									"    pm.expect(json.token_type).to.eql('bearer');",
+									"    pm.expect(json.expires_in).to.be.above(0);",
+									"});",
+									"pm.test('El JWT lleva el dispositivo en sub, la expiración y los permisos', () => {",
+									"    pm.expect(carga.sub).to.eql(pm.environment.get('sensor_01'));",
+									"    pm.expect(carga.exp - carga.iat).to.eql(json.expires_in);",
+									"    pm.expect(carga.scope).to.be.a('string');",
+									"});",
+									"pm.test('Permisos del registro en la base de datos', () => pm.expect(carga.scope.split(' ')).to.have.members(['lecturas:actualizar', 'lecturas:crear', 'lecturas:leer']));",
+									"pm.test('La respuesta no se guarda en caché', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+									"pm.environment.set('token_01', json.access_token);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/auth/token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"token"
+							]
+						},
+						"description": "El dispositivo envía su `sensor_id` y su clave. La API responde **200** con el JWT, `token_type` y `expires_in` (segundos de vigencia). El token se guarda en `token_01` para las demás peticiones.",
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"sensor_id\": \"{{sensor_01}}\",\n    \"clave\": \"{{clave_01}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/auth/token",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"token"
+									]
+								},
+								"description": "El dispositivo envía su `sensor_id` y su clave. La API responde **200** con el JWT, `token_type` y `expires_in` (segundos de vigencia). El token se guarda en `token_01` para las demás peticiones.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"sensor_id\": \"{{sensor_01}}\",\n    \"clave\": \"{{clave_01}}\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								},
+								{
+									"key": "cache-control",
+									"value": "no-store"
+								},
+								{
+									"key": "pragma",
+									"value": "no-cache"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<datos-del-dispositivo>.<firma>\",\n    \"token_type\": \"bearer\",\n    \"expires_in\": 1800\n}"
+						}
+					]
+				},
+				{
+					"name": "1.2 Token válido ESP32-02",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 200', () => pm.response.to.have.status(200));",
+									"const json = pm.response.json();",
+									"const partes = json.access_token.split('.');",
+									"let b64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');",
+									"b64 += '='.repeat((4 - b64.length % 4) % 4);",
+									"const carga = JSON.parse(atob(b64));",
+									"pm.test('Devuelve el token y su vigencia', () => {",
+									"    pm.expect(json.access_token).to.be.a('string').and.not.empty;",
+									"    pm.expect(json.token_type).to.eql('bearer');",
+									"    pm.expect(json.expires_in).to.be.above(0);",
+									"});",
+									"pm.test('El JWT lleva el dispositivo en sub, la expiración y los permisos', () => {",
+									"    pm.expect(carga.sub).to.eql(pm.environment.get('sensor_02'));",
+									"    pm.expect(carga.exp - carga.iat).to.eql(json.expires_in);",
+									"    pm.expect(carga.scope).to.be.a('string');",
+									"});",
+									"pm.test('Permisos del registro en la base de datos', () => pm.expect(carga.scope.split(' ')).to.have.members(['lecturas:actualizar', 'lecturas:crear', 'lecturas:leer']));",
+									"pm.environment.set('token_02', json.access_token);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/auth/token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"token"
+							]
+						},
+						"description": "Segundo dispositivo, usado en las pruebas de aislamiento. Responde **200**; el token se guarda en `token_02`.",
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"sensor_id\": \"{{sensor_02}}\",\n    \"clave\": \"{{clave_02}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/auth/token",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"token"
+									]
+								},
+								"description": "Segundo dispositivo, usado en las pruebas de aislamiento. Responde **200**; el token se guarda en `token_02`.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"sensor_id\": \"{{sensor_02}}\",\n    \"clave\": \"{{clave_02}}\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								},
+								{
+									"key": "cache-control",
+									"value": "no-store"
+								},
+								{
+									"key": "pragma",
+									"value": "no-cache"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<datos-del-dispositivo>.<firma>\",\n    \"token_type\": \"bearer\",\n    \"expires_in\": 1800\n}"
+						}
+					]
+				},
+				{
+					"name": "1.3 Token válido ESP32-03 (sin permiso de actualizar)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 200', () => pm.response.to.have.status(200));",
+									"const json = pm.response.json();",
+									"const partes = json.access_token.split('.');",
+									"let b64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');",
+									"b64 += '='.repeat((4 - b64.length % 4) % 4);",
+									"const carga = JSON.parse(atob(b64));",
+									"pm.test('Devuelve el token y su vigencia', () => {",
+									"    pm.expect(json.access_token).to.be.a('string').and.not.empty;",
+									"    pm.expect(json.token_type).to.eql('bearer');",
+									"    pm.expect(json.expires_in).to.be.above(0);",
+									"});",
+									"pm.test('El JWT lleva el dispositivo en sub, la expiración y los permisos', () => {",
+									"    pm.expect(carga.sub).to.eql(pm.environment.get('sensor_03'));",
+									"    pm.expect(carga.exp - carga.iat).to.eql(json.expires_in);",
+									"    pm.expect(carga.scope).to.be.a('string');",
+									"});",
+									"pm.test('El JWT no incluye lecturas:actualizar', () => pm.expect(carga.scope.split(' ')).to.have.members(['lecturas:crear', 'lecturas:leer']));",
+									"pm.environment.set('token_03', json.access_token);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/auth/token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"token"
+							]
+						},
+						"description": "ESP32-03 solo tiene `lecturas:crear` y `lecturas:leer` en la base de datos. Responde **200** y el JWT no incluye `lecturas:actualizar`. El token se guarda en `token_03`.",
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"sensor_id\": \"{{sensor_03}}\",\n    \"clave\": \"{{clave_03}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/auth/token",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"token"
+									]
+								},
+								"description": "ESP32-03 solo tiene `lecturas:crear` y `lecturas:leer` en la base de datos. Responde **200** y el JWT no incluye `lecturas:actualizar`. El token se guarda en `token_03`.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"sensor_id\": \"{{sensor_03}}\",\n    \"clave\": \"{{clave_03}}\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								},
+								{
+									"key": "cache-control",
+									"value": "no-store"
+								},
+								{
+									"key": "pragma",
+									"value": "no-cache"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<datos-del-dispositivo>.<firma>\",\n    \"token_type\": \"bearer\",\n    \"expires_in\": 1800\n}"
+						}
+					]
+				},
+				{
+					"name": "1.4 Token vía formulario (como Swagger Authorize)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 200', () => pm.response.to.have.status(200));",
+									"const json = pm.response.json();",
+									"pm.test('Devuelve un token bearer', () => {",
+									"    pm.expect(json.token_type).to.eql('bearer');",
+									"    pm.expect(json.access_token).to.be.a('string').and.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/auth/token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"token"
+							]
+						},
+						"description": "El botón **Authorize** de `/docs` envía un formulario con `username` (el `sensor_id`) y `password` (la clave). La API también lo acepta y responde **200**.",
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "urlencoded",
+							"urlencoded": [
+								{
+									"key": "username",
+									"value": "{{sensor_01}}",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "{{clave_01}}",
+									"type": "text"
+								}
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/auth/token",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"token"
+									]
+								},
+								"description": "El botón **Authorize** de `/docs` envía un formulario con `username` (el `sensor_id`) y `password` (la clave). La API también lo acepta y responde **200**.",
+								"body": {
+									"mode": "urlencoded",
+									"urlencoded": [
+										{
+											"key": "username",
+											"value": "{{sensor_01}}",
+											"type": "text"
+										},
+										{
+											"key": "password",
+											"value": "{{clave_01}}",
+											"type": "text"
+										}
+									]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								},
+								{
+									"key": "cache-control",
+									"value": "no-store"
+								},
+								{
+									"key": "pragma",
+									"value": "no-cache"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<datos-del-dispositivo>.<firma>\",\n    \"token_type\": \"bearer\",\n    \"expires_in\": 1800\n}"
+						}
+					]
+				},
+				{
+					"name": "1.5 Clave incorrecta",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 401', () => pm.response.to.have.status(401));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Credenciales incorrectas', () => pm.expect(json.detail).to.eql('Credenciales incorrectas'));",
+									"pm.test('Incluye WWW-Authenticate: Bearer', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.eql('Bearer'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/auth/token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"token"
+							]
+						},
+						"description": "El `sensor_id` existe pero la clave no es la suya. Responde **401**. El identificador solo no basta para obtener un token.",
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"sensor_id\": \"{{sensor_01}}\",\n    \"clave\": \"clave-equivocada\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "401 Unauthorized",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/auth/token",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"token"
+									]
+								},
+								"description": "El `sensor_id` existe pero la clave no es la suya. Responde **401**. El identificador solo no basta para obtener un token.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"sensor_id\": \"{{sensor_01}}\",\n    \"clave\": \"clave-equivocada\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unauthorized",
+							"code": 401,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "www-authenticate",
+									"value": "Bearer"
+								},
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Credenciales incorrectas\"\n}"
+						}
+					]
+				},
+				{
+					"name": "1.6 Sensor inexistente",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 401', () => pm.response.to.have.status(401));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Credenciales incorrectas', () => pm.expect(json.detail).to.eql('Credenciales incorrectas'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/auth/token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"token"
+							]
+						},
+						"description": "El `sensor_id` no está registrado. Responde **401** con el mismo mensaje que una clave incorrecta, para no revelar qué dispositivos existen.",
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"sensor_id\": \"ESP32-NO-EXISTE\",\n    \"clave\": \"cualquier-clave\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "401 Unauthorized",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/auth/token",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"token"
+									]
+								},
+								"description": "El `sensor_id` no está registrado. Responde **401** con el mismo mensaje que una clave incorrecta, para no revelar qué dispositivos existen.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"sensor_id\": \"ESP32-NO-EXISTE\",\n    \"clave\": \"cualquier-clave\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unauthorized",
+							"code": 401,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "www-authenticate",
+									"value": "Bearer"
+								},
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Credenciales incorrectas\"\n}"
+						}
+					]
+				},
+				{
+					"name": "1.7 Solo sensor_id, sin clave",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 422', () => pm.response.to.have.status(422));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Revise el sensor_id y la clave enviados', () => pm.expect(json.detail).to.eql('Revise el sensor_id y la clave enviados'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/auth/token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"token"
+							]
+						},
+						"description": "Falta la clave. Responde **422**: los datos enviados están incompletos.",
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"sensor_id\": \"{{sensor_01}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "422 Unprocessable Content",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/auth/token",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"token"
+									]
+								},
+								"description": "Falta la clave. Responde **422**: los datos enviados están incompletos.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"sensor_id\": \"{{sensor_01}}\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Revise el sensor_id y la clave enviados\"\n}"
+						}
+					]
+				},
+				{
+					"name": "1.8 Dispositivo inactivo ESP32-04",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 401', () => pm.response.to.have.status(401));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Dispositivo inactivo', () => pm.expect(json.detail).to.eql('Dispositivo inactivo'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/auth/token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"token"
+							]
+						},
+						"description": "ESP32-04 está registrado con `activo = 0`. Aunque su clave es correcta, responde **401**.",
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"sensor_id\": \"{{sensor_04}}\",\n    \"clave\": \"{{clave_04}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "401 Unauthorized",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/auth/token",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"token"
+									]
+								},
+								"description": "ESP32-04 está registrado con `activo = 0`. Aunque su clave es correcta, responde **401**.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"sensor_id\": \"{{sensor_04}}\",\n    \"clave\": \"{{clave_04}}\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unauthorized",
+							"code": 401,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "www-authenticate",
+									"value": "Bearer"
+								},
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Dispositivo inactivo\"\n}"
+						}
+					]
+				},
+				{
+					"name": "1.9 Intento de autoasignarse permisos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 422', () => pm.response.to.have.status(422));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Revise el sensor_id y la clave enviados', () => pm.expect(json.detail).to.eql('Revise el sensor_id y la clave enviados'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/auth/token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"token"
+							]
+						},
+						"description": "El cliente agrega un campo `scope` para pedirse permisos. Responde **422**: los permisos salen solo del registro del dispositivo en la base de datos.",
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"sensor_id\": \"{{sensor_03}}\",\n    \"clave\": \"{{clave_03}}\",\n    \"scope\": \"lecturas:actualizar\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "422 Unprocessable Content",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/auth/token",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"token"
+									]
+								},
+								"description": "El cliente agrega un campo `scope` para pedirse permisos. Responde **422**: los permisos salen solo del registro del dispositivo en la base de datos.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"sensor_id\": \"{{sensor_03}}\",\n    \"clave\": \"{{clave_03}}\",\n    \"scope\": \"lecturas:actualizar\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Revise el sensor_id y la clave enviados\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "2. Lecturas",
+			"description": "Crear, consultar y corregir mediciones; última lectura y promedios diarios.",
+			"item": [
+				{
+					"name": "2.1 Crear lectura ESP32-01",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 201', () => pm.response.to.have.status(201));",
+									"const json = pm.response.json();",
+									"pm.test('Devuelve el registro creado con su identificador', () => {",
+									"    pm.expect(json.id).to.be.a('number').and.above(0);",
+									"    pm.expect(json.sensor_id).to.eql(pm.environment.get('sensor_01'));",
+									"    pm.expect(json.temp).to.eql(24.5);",
+									"    pm.expect(json.humedad).to.eql(40);",
+									"    pm.expect(json.created_at).to.match(/Z$/);",
+									"    pm.expect(json.updated_at).to.be.null;",
+									"});",
+									"pm.environment.set('lectura_id', json.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas"
+							]
+						},
+						"description": "Guarda una medición nueva. Responde **201** con el registro creado y su `id`. El dispositivo sale del JWT, no del cuerpo. El `id` se guarda en `lectura_id`.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"temp\": 24.5,\n    \"humedad\": 40\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "201 Created",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas"
+									]
+								},
+								"description": "Guarda una medición nueva. Responde **201** con el registro creado y su `id`. El dispositivo sale del JWT, no del cuerpo. El `id` se guarda en `lectura_id`.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"temp\": 24.5,\n    \"humedad\": 40\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Created",
+							"code": 201,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"id\": 2,\n    \"sensor_id\": \"ESP32-01\",\n    \"temp\": 24.5,\n    \"humedad\": 40.0,\n    \"created_at\": \"2026-12-17T22:33:08Z\",\n    \"updated_at\": null\n}"
+						}
+					]
+				},
+				{
+					"name": "2.2 Crear lectura ESP32-02",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 201', () => pm.response.to.have.status(201));",
+									"const json = pm.response.json();",
+									"pm.test('Pertenece a ESP32-02', () => pm.expect(json.sensor_id).to.eql(pm.environment.get('sensor_02')));",
+									"pm.environment.set('lectura_ajena_id', json.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas"
+							]
+						},
+						"description": "Medición de otro dispositivo, para las pruebas de aislamiento. Responde **201**; el `id` se guarda en `lectura_ajena_id`.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_02}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"temp\": 18.2,\n    \"humedad\": 65.4\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "201 Created",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas"
+									]
+								},
+								"description": "Medición de otro dispositivo, para las pruebas de aislamiento. Responde **201**; el `id` se guarda en `lectura_ajena_id`.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"temp\": 18.2,\n    \"humedad\": 65.4\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Created",
+							"code": 201,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"id\": 3,\n    \"sensor_id\": \"ESP32-02\",\n    \"temp\": 18.2,\n    \"humedad\": 65.4,\n    \"created_at\": \"2026-12-17T22:33:08Z\",\n    \"updated_at\": null\n}"
+						}
+					]
+				},
+				{
+					"name": "2.3 Listar con filtros de fecha y paginación",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 200', () => pm.response.to.have.status(200));",
+									"const json = pm.response.json();",
+									"pm.test('Lista de lecturas propias, dentro del límite', () => {",
+									"    pm.expect(json).to.be.an('array').and.not.empty;",
+									"    pm.expect(json.length).to.be.at.most(5);",
+									"    pm.expect(json.every(l => l.sensor_id === pm.environment.get('sensor_01'))).to.be.true;",
+									"});",
+									"pm.test('Ordenada de la más reciente a la más antigua', () => {",
+									"    const fechas = json.map(l => l.created_at);",
+									"    pm.expect(fechas).to.eql([...fechas].sort().reverse());",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas?desde=2026-01-01T00:00:00Z&hasta=2100-01-01T00:00:00Z&limit=5&offset=0",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas"
+							],
+							"query": [
+								{
+									"key": "desde",
+									"value": "2026-01-01T00:00:00Z"
+								},
+								{
+									"key": "hasta",
+									"value": "2100-01-01T00:00:00Z"
+								},
+								{
+									"key": "limit",
+									"value": "5"
+								},
+								{
+									"key": "offset",
+									"value": "0"
+								}
+							]
+						},
+						"description": "Lista las mediciones propias entre `desde` y `hasta` (UTC), con `limit` y `offset`. Responde **200** con una lista ordenada de la más reciente a la más antigua.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas?desde=2026-01-01T00:00:00Z&hasta=2100-01-01T00:00:00Z&limit=5&offset=0",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas"
+									],
+									"query": [
+										{
+											"key": "desde",
+											"value": "2026-01-01T00:00:00Z"
+										},
+										{
+											"key": "hasta",
+											"value": "2100-01-01T00:00:00Z"
+										},
+										{
+											"key": "limit",
+											"value": "5"
+										},
+										{
+											"key": "offset",
+											"value": "0"
+										}
+									]
+								},
+								"description": "Lista las mediciones propias entre `desde` y `hasta` (UTC), con `limit` y `offset`. Responde **200** con una lista ordenada de la más reciente a la más antigua."
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "[\n    {\n        \"id\": 2,\n        \"sensor_id\": \"ESP32-01\",\n        \"temp\": 24.5,\n        \"humedad\": 40.0,\n        \"created_at\": \"2026-12-17T22:33:08Z\",\n        \"updated_at\": null\n    },\n    {\n        \"id\": 1,\n        \"sensor_id\": \"ESP32-01\",\n        \"temp\": 23.5,\n        \"humedad\": 40.5,\n        \"created_at\": \"2026-12-17T22:30:44Z\",\n        \"updated_at\": \"2026-12-17T22:30:44Z\"\n    }\n]"
+						}
+					]
+				},
+				{
+					"name": "2.4 Última lectura",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 200', () => pm.response.to.have.status(200));",
+									"const json = pm.response.json();",
+									"pm.test('Es la lectura recién creada por ESP32-01', () => {",
+									"    pm.expect(json.id).to.eql(pm.environment.get('lectura_id'));",
+									"    pm.expect(json.sensor_id).to.eql(pm.environment.get('sensor_01'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas/ultima",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas",
+								"ultima"
+							]
+						},
+						"description": "Devuelve la medición más reciente del dispositivo autenticado. Responde **200**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas/ultima",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas",
+										"ultima"
+									]
+								},
+								"description": "Devuelve la medición más reciente del dispositivo autenticado. Responde **200**."
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"id\": 2,\n    \"sensor_id\": \"ESP32-01\",\n    \"temp\": 24.5,\n    \"humedad\": 40.0,\n    \"created_at\": \"2026-12-17T22:33:08Z\",\n    \"updated_at\": null\n}"
+						}
+					]
+				},
+				{
+					"name": "2.5 Promedios diarios",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 200', () => pm.response.to.have.status(200));",
+									"const json = pm.response.json();",
+									"pm.test('Un promedio por día con sus campos', () => {",
+									"    pm.expect(json).to.be.an('array').and.not.empty;",
+									"    pm.expect(json[0]).to.have.all.keys('fecha', 'temp_promedio', 'humedad_promedio', 'total_lecturas');",
+									"    pm.expect(json[0].fecha).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+									"    pm.expect(json[0].total_lecturas).to.be.at.least(1);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas/promedios",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas",
+								"promedios"
+							]
+						},
+						"description": "Promedio diario (día UTC) de temperatura y humedad del dispositivo, con el número de lecturas de cada día. Responde **200**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas/promedios",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas",
+										"promedios"
+									]
+								},
+								"description": "Promedio diario (día UTC) de temperatura y humedad del dispositivo, con el número de lecturas de cada día. Responde **200**."
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "[\n    {\n        \"fecha\": \"2026-12-17\",\n        \"temp_promedio\": 24.0,\n        \"humedad_promedio\": 40.25,\n        \"total_lecturas\": 2\n    }\n]"
+						}
+					]
+				},
+				{
+					"name": "2.6 Corregir lectura propia",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 200', () => pm.response.to.have.status(200));",
+									"const json = pm.response.json();",
+									"pm.test('Cambia solo la temperatura y registra la fecha de modificación', () => {",
+									"    pm.expect(json.id).to.eql(pm.environment.get('lectura_id'));",
+									"    pm.expect(json.temp).to.eql(24);",
+									"    pm.expect(json.humedad).to.eql(40);",
+									"    pm.expect(json.updated_at).to.be.a('string').and.match(/Z$/);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas/{{lectura_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas",
+								"{{lectura_id}}"
+							]
+						},
+						"description": "Corrige solo la temperatura de una medición propia. Responde **200** con el registro actualizado y `updated_at` con la fecha de la modificación.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"temp\": 24.0\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas/{{lectura_id}}",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas",
+										"{{lectura_id}}"
+									]
+								},
+								"description": "Corrige solo la temperatura de una medición propia. Responde **200** con el registro actualizado y `updated_at` con la fecha de la modificación.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"temp\": 24.0\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"id\": 2,\n    \"sensor_id\": \"ESP32-01\",\n    \"temp\": 24.0,\n    \"humedad\": 40.0,\n    \"created_at\": \"2026-12-17T22:33:08Z\",\n    \"updated_at\": \"2026-12-17T22:33:08Z\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "3. Tokens inválidos",
+			"description": "Peticiones sin token, con un token alterado o con un token expirado: 401.",
+			"item": [
+				{
+					"name": "3.1 Sin token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 401', () => pm.response.to.have.status(401));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Se requiere un token', () => pm.expect(json.detail).to.eql('Se requiere un token'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas/ultima",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas",
+								"ultima"
+							]
+						},
+						"description": "La petición no lleva el encabezado `Authorization`. Responde **401**.",
+						"auth": {
+							"type": "noauth"
+						}
+					},
+					"response": [
+						{
+							"name": "401 Unauthorized",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas/ultima",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas",
+										"ultima"
+									]
+								},
+								"description": "La petición no lleva el encabezado `Authorization`. Responde **401**."
+							},
+							"status": "Unauthorized",
+							"code": 401,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "www-authenticate",
+									"value": "Bearer"
+								},
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Se requiere un token\"\n}"
+						}
+					]
+				},
+				{
+					"name": "3.2 Token alterado",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const partes = pm.environment.get('token_01').split('.');",
+									"const datos = partes[1];",
+									"const i = Math.floor(datos.length / 2);",
+									"partes[1] = datos.substring(0, i) + (datos[i] === 'A' ? 'B' : 'A') + datos.substring(i + 1);",
+									"pm.environment.set('token_alterado', partes.join('.'));"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 401', () => pm.response.to.have.status(401));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Token inválido', () => pm.expect(json.detail).to.eql('Token inválido'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas/ultima",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas",
+								"ultima"
+							]
+						},
+						"description": "Antes de enviar, un script cambia un carácter de los datos de `token_01`. La firma ya no coincide y la API responde **401**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_alterado}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "401 Unauthorized",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas/ultima",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas",
+										"ultima"
+									]
+								},
+								"description": "Antes de enviar, un script cambia un carácter de los datos de `token_01`. La firma ya no coincide y la API responde **401**."
+							},
+							"status": "Unauthorized",
+							"code": 401,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "www-authenticate",
+									"value": "Bearer"
+								},
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Token inválido\"\n}"
+						}
+					]
+				},
+				{
+					"name": "3.3 Token expirado",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 401', () => pm.response.to.have.status(401));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Token expirado', () => pm.expect(json.detail).to.eql('Token expirado'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas/ultima",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas",
+								"ultima"
+							]
+						},
+						"description": "`token_expirado` tiene una firma válida pero venció hace una hora (se genera con `python -m scripts.token_expirado ESP32-01`). Responde **401**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_expirado}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "401 Unauthorized",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas/ultima",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas",
+										"ultima"
+									]
+								},
+								"description": "`token_expirado` tiene una firma válida pero venció hace una hora (se genera con `python -m scripts.token_expirado ESP32-01`). Responde **401**."
+							},
+							"status": "Unauthorized",
+							"code": 401,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "www-authenticate",
+									"value": "Bearer"
+								},
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Token expirado\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "4. Permisos",
+			"description": "Operación para la que el dispositivo no tiene permiso: 403.",
+			"item": [
+				{
+					"name": "4.1 ESP32-03 intenta corregir sin permiso",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 403', () => pm.response.to.have.status(403));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Permiso insuficiente: lecturas:actualizar', () => pm.expect(json.detail).to.eql('Permiso insuficiente: lecturas:actualizar'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas/{{lectura_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas",
+								"{{lectura_id}}"
+							]
+						},
+						"description": "ESP32-03 está autenticado pero no tiene `lecturas:actualizar`. Responde **403**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_03}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"temp\": 20.0\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "403 Forbidden",
+							"originalRequest": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas/{{lectura_id}}",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas",
+										"{{lectura_id}}"
+									]
+								},
+								"description": "ESP32-03 está autenticado pero no tiene `lecturas:actualizar`. Responde **403**.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"temp\": 20.0\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Forbidden",
+							"code": 403,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Permiso insuficiente: lecturas:actualizar\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "5. Aislamiento",
+			"description": "Un dispositivo no puede consultar ni modificar las lecturas de otro: 404.",
+			"item": [
+				{
+					"name": "5.1 ESP32-01 intenta corregir una lectura de ESP32-02",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 404', () => pm.response.to.have.status(404));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Lectura inexistente o de otro dispositivo', () => pm.expect(json.detail).to.eql('Lectura inexistente o de otro dispositivo'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas/{{lectura_ajena_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas",
+								"{{lectura_ajena_id}}"
+							]
+						},
+						"description": "La medición existe pero es de otro dispositivo. Responde **404**, igual que si no existiera.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"temp\": 20.0\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "404 Not Found",
+							"originalRequest": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas/{{lectura_ajena_id}}",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas",
+										"{{lectura_ajena_id}}"
+									]
+								},
+								"description": "La medición existe pero es de otro dispositivo. Responde **404**, igual que si no existiera.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"temp\": 20.0\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Not Found",
+							"code": 404,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Lectura inexistente o de otro dispositivo\"\n}"
+						}
+					]
+				},
+				{
+					"name": "5.2 ESP32-01 solo ve sus propias lecturas",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 200', () => pm.response.to.have.status(200));",
+									"const json = pm.response.json();",
+									"pm.test('Ninguna lectura es de otro dispositivo', () => {",
+									"    pm.expect(json.every(l => l.sensor_id === pm.environment.get('sensor_01'))).to.be.true;",
+									"    pm.expect(json.map(l => l.id)).to.not.include(pm.environment.get('lectura_ajena_id'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas?limit=200",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas"
+							],
+							"query": [
+								{
+									"key": "limit",
+									"value": "200"
+								}
+							]
+						},
+						"description": "La lista de ESP32-01 no contiene mediciones de otros dispositivos. Responde **200**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas?limit=200",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas"
+									],
+									"query": [
+										{
+											"key": "limit",
+											"value": "200"
+										}
+									]
+								},
+								"description": "La lista de ESP32-01 no contiene mediciones de otros dispositivos. Responde **200**."
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "[\n    {\n        \"id\": 2,\n        \"sensor_id\": \"ESP32-01\",\n        \"temp\": 24.0,\n        \"humedad\": 40.0,\n        \"created_at\": \"2026-12-17T22:33:08Z\",\n        \"updated_at\": \"2026-12-17T22:33:08Z\"\n    },\n    {\n        \"id\": 1,\n        \"sensor_id\": \"ESP32-01\",\n        \"temp\": 23.5,\n        \"humedad\": 40.5,\n        \"created_at\": \"2026-12-17T22:30:44Z\",\n        \"updated_at\": \"2026-12-17T22:30:44Z\"\n    }\n]"
+						}
+					]
+				},
+				{
+					"name": "5.3 Corregir una lectura inexistente",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 404', () => pm.response.to.have.status(404));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Lectura inexistente o de otro dispositivo', () => pm.expect(json.detail).to.eql('Lectura inexistente o de otro dispositivo'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas/999999999",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas",
+								"999999999"
+							]
+						},
+						"description": "No hay ninguna medición con ese `id`. Responde **404**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"temp\": 20.0\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "404 Not Found",
+							"originalRequest": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas/999999999",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas",
+										"999999999"
+									]
+								},
+								"description": "No hay ninguna medición con ese `id`. Responde **404**.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"temp\": 20.0\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Not Found",
+							"code": 404,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Lectura inexistente o de otro dispositivo\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "6. Validación",
+			"description": "Campos incompletos, tipos incorrectos y valores fuera de rango: 422.",
+			"item": [
+				{
+					"name": "6.1 Campos incompletos (solo temp)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 422', () => pm.response.to.have.status(422));",
+									"const json = pm.response.json();",
+									"pm.test('El error señala el campo humedad', () => {",
+									"    pm.expect(json.detail).to.be.an('array');",
+									"    pm.expect(json.detail.some(e => e.loc.includes('humedad'))).to.be.true;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas"
+							]
+						},
+						"description": "Falta `humedad`. Responde **422**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"temp\": 24.5\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "422 Unprocessable Content",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas"
+									]
+								},
+								"description": "Falta `humedad`. Responde **422**.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"temp\": 24.5\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": [\n        {\n            \"type\": \"missing\",\n            \"loc\": [\n                \"body\",\n                \"humedad\"\n            ],\n            \"msg\": \"Field required\",\n            \"input\": {\n                \"temp\": 24.5\n            }\n        }\n    ]\n}"
+						}
+					]
+				},
+				{
+					"name": "6.2 Tipo incorrecto (temp como texto)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 422', () => pm.response.to.have.status(422));",
+									"const json = pm.response.json();",
+									"pm.test('El error señala el campo temp', () => {",
+									"    pm.expect(json.detail).to.be.an('array');",
+									"    pm.expect(json.detail.some(e => e.loc.includes('temp'))).to.be.true;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas"
+							]
+						},
+						"description": "`temp` no es un número. Responde **422**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"temp\": \"caliente\",\n    \"humedad\": 40\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "422 Unprocessable Content",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas"
+									]
+								},
+								"description": "`temp` no es un número. Responde **422**.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"temp\": \"caliente\",\n    \"humedad\": 40\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": [\n        {\n            \"type\": \"float_type\",\n            \"loc\": [\n                \"body\",\n                \"temp\"\n            ],\n            \"msg\": \"Input should be a valid number\",\n            \"input\": \"caliente\"\n        }\n    ]\n}"
+						}
+					]
+				},
+				{
+					"name": "6.3 Temperatura fuera de rango",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 422', () => pm.response.to.have.status(422));",
+									"const json = pm.response.json();",
+									"pm.test('El error señala el campo temp', () => {",
+									"    pm.expect(json.detail).to.be.an('array');",
+									"    pm.expect(json.detail.some(e => e.loc.includes('temp'))).to.be.true;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas"
+							]
+						},
+						"description": "El DHT22 mide de -40 a 80 °C. Con `temp = 120` responde **422**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"temp\": 120,\n    \"humedad\": 40\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "422 Unprocessable Content",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas"
+									]
+								},
+								"description": "El DHT22 mide de -40 a 80 °C. Con `temp = 120` responde **422**.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"temp\": 120,\n    \"humedad\": 40\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": [\n        {\n            \"type\": \"less_than_equal\",\n            \"loc\": [\n                \"body\",\n                \"temp\"\n            ],\n            \"msg\": \"Input should be less than or equal to 80\",\n            \"input\": 120,\n            \"ctx\": {\n                \"le\": 80.0\n            }\n        }\n    ]\n}"
+						}
+					]
+				},
+				{
+					"name": "6.4 Humedad fuera de rango",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 422', () => pm.response.to.have.status(422));",
+									"const json = pm.response.json();",
+									"pm.test('El error señala el campo humedad', () => {",
+									"    pm.expect(json.detail).to.be.an('array');",
+									"    pm.expect(json.detail.some(e => e.loc.includes('humedad'))).to.be.true;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas"
+							]
+						},
+						"description": "La humedad relativa va de 0 a 100 %. Con `humedad = -5` responde **422**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"temp\": 24.5,\n    \"humedad\": -5\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "422 Unprocessable Content",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas"
+									]
+								},
+								"description": "La humedad relativa va de 0 a 100 %. Con `humedad = -5` responde **422**.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"temp\": 24.5,\n    \"humedad\": -5\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": [\n        {\n            \"type\": \"greater_than_equal\",\n            \"loc\": [\n                \"body\",\n                \"humedad\"\n            ],\n            \"msg\": \"Input should be greater than or equal to 0\",\n            \"input\": -5,\n            \"ctx\": {\n                \"ge\": 0.0\n            }\n        }\n    ]\n}"
+						}
+					]
+				},
+				{
+					"name": "6.5 sensor_id en el cuerpo",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 422', () => pm.response.to.have.status(422));",
+									"const json = pm.response.json();",
+									"pm.test('El error señala el campo sensor_id', () => {",
+									"    pm.expect(json.detail).to.be.an('array');",
+									"    pm.expect(json.detail.some(e => e.loc.includes('sensor_id'))).to.be.true;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas"
+							]
+						},
+						"description": "El cuerpo intenta decir a qué dispositivo pertenece la medición. Responde **422**: la identidad sale solo del JWT.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"sensor_id\": \"ESP32-02\",\n    \"temp\": 24.5,\n    \"humedad\": 40\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "422 Unprocessable Content",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas"
+									]
+								},
+								"description": "El cuerpo intenta decir a qué dispositivo pertenece la medición. Responde **422**: la identidad sale solo del JWT.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"sensor_id\": \"ESP32-02\",\n    \"temp\": 24.5,\n    \"humedad\": 40\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": [\n        {\n            \"type\": \"extra_forbidden\",\n            \"loc\": [\n                \"body\",\n                \"sensor_id\"\n            ],\n            \"msg\": \"Extra inputs are not permitted\",\n            \"input\": \"ESP32-02\"\n        }\n    ]\n}"
+						}
+					]
+				},
+				{
+					"name": "6.6 Corrección sin campos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 422', () => pm.response.to.have.status(422));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: Indique al menos un campo', () => pm.expect(json.detail).to.eql('Indique al menos un campo'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas/{{lectura_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas",
+								"{{lectura_id}}"
+							]
+						},
+						"description": "Una corrección debe llevar al menos un campo. Con `{}` responde **422**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "422 Unprocessable Content",
+							"originalRequest": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas/{{lectura_id}}",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas",
+										"{{lectura_id}}"
+									]
+								},
+								"description": "Una corrección debe llevar al menos un campo. Con `{}` responde **422**.",
+								"body": {
+									"mode": "raw",
+									"raw": "{}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"Indique al menos un campo\"\n}"
+						}
+					]
+				},
+				{
+					"name": "6.7 id no numérico",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 422', () => pm.response.to.have.status(422));",
+									"const json = pm.response.json();",
+									"pm.test('El error señala el campo id', () => {",
+									"    pm.expect(json.detail).to.be.an('array');",
+									"    pm.expect(json.detail.some(e => e.loc.includes('id'))).to.be.true;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas/abc",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas",
+								"abc"
+							]
+						},
+						"description": "El `id` de la ruta debe ser un número entero. Responde **422**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"temp\": 20.0\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [
+						{
+							"name": "422 Unprocessable Content",
+							"originalRequest": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas/abc",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas",
+										"abc"
+									]
+								},
+								"description": "El `id` de la ruta debe ser un número entero. Responde **422**.",
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"temp\": 20.0\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": [\n        {\n            \"type\": \"int_parsing\",\n            \"loc\": [\n                \"path\",\n                \"id\"\n            ],\n            \"msg\": \"Input should be a valid integer, unable to parse string as an integer\",\n            \"input\": \"abc\"\n        }\n    ]\n}"
+						}
+					]
+				},
+				{
+					"name": "6.8 Paginación inválida (limit = 0)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 422', () => pm.response.to.have.status(422));",
+									"const json = pm.response.json();",
+									"pm.test('El error señala el campo limit', () => {",
+									"    pm.expect(json.detail).to.be.an('array');",
+									"    pm.expect(json.detail.some(e => e.loc.includes('limit'))).to.be.true;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas?limit=0",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas"
+							],
+							"query": [
+								{
+									"key": "limit",
+									"value": "0"
+								}
+							]
+						},
+						"description": "`limit` debe estar entre 1 y 200. Responde **422**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "422 Unprocessable Content",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas?limit=0",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas"
+									],
+									"query": [
+										{
+											"key": "limit",
+											"value": "0"
+										}
+									]
+								},
+								"description": "`limit` debe estar entre 1 y 200. Responde **422**."
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": [\n        {\n            \"type\": \"greater_than_equal\",\n            \"loc\": [\n                \"query\",\n                \"limit\"\n            ],\n            \"msg\": \"Input should be greater than or equal to 1\",\n            \"input\": \"0\",\n            \"ctx\": {\n                \"ge\": 1\n            }\n        }\n    ]\n}"
+						}
+					]
+				},
+				{
+					"name": "6.9 desde posterior a hasta",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Código 422', () => pm.response.to.have.status(422));",
+									"const json = pm.response.json();",
+									"pm.test('Mensaje: desde no puede ser posterior a hasta', () => pm.expect(json.detail).to.eql('desde no puede ser posterior a hasta'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/lecturas?desde=2026-12-31T00:00:00Z&hasta=2026-01-01T00:00:00Z",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lecturas"
+							],
+							"query": [
+								{
+									"key": "desde",
+									"value": "2026-12-31T00:00:00Z"
+								},
+								{
+									"key": "hasta",
+									"value": "2026-01-01T00:00:00Z"
+								}
+							]
+						},
+						"description": "El intervalo de fechas está invertido. Responde **422**.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{token_01}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "422 Unprocessable Content",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/lecturas?desde=2026-12-31T00:00:00Z&hasta=2026-01-01T00:00:00Z",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"lecturas"
+									],
+									"query": [
+										{
+											"key": "desde",
+											"value": "2026-12-31T00:00:00Z"
+										},
+										{
+											"key": "hasta",
+											"value": "2026-01-01T00:00:00Z"
+										}
+									]
+								},
+								"description": "El intervalo de fechas está invertido. Responde **422**."
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "content-type",
+									"value": "application/json"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"detail\": \"desde no puede ser posterior a hasta\"\n}"
+						}
+					]
+				}
+			]
+		}
+	]
+}
