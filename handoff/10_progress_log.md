@@ -184,5 +184,20 @@ clone with `.venv` active.
   against the instructor's repository from the GitHub website (closed, unmerged, not Claude's).
 - Rewrote the partner's steps in plain language, in chat.
 
+### Context file for the partner's Claude Desktop (2026-12-17)
+- The user asked for one file his partner can drop into her Claude Desktop session (she has no Claude Code and
+  her assistant cannot see the repo), covering the repository, the hardware and software she must set up on
+  macOS, and the objective of the assignment; written in Spanish because that is her native language.
+- Written to `C:\Users\Daniel.Orozco\Downloads\EstacionMet_contexto_para_Claude_Desktop_MacBook_ESP32_BME280.md`
+  (**local only, not in the repo**: it names her Wi-Fi network). It holds no password, key or token: checked
+  against every secret on this laptop. Her Wi-Fi password is deliberately left as a placeholder.
+- Contents: how her assistant should help, the assignment and what "done" means, what is finished and what is
+  not, the repository's layout and API contract with its error messages, equipment and wiring, the ten-part
+  macOS procedure, the expected serial output and the three-place check, troubleshooting tables, security and
+  Git rules, and annexes with the real-board sketch, `secrets.example.h`, `.env.example`, both SQL files, and
+  short Wokwi and Postman procedures.
+- The annexes are copies of the repo files as of commit `db60acf`. **If the real-board sketch changes, rebuild
+  the file** or tell the partner the annex is out of date.
+
 ### Still to do
 See "Next step" at the top.
