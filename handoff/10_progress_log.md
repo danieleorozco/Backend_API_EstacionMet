@@ -13,11 +13,19 @@ what comes next. Update it after every build step, then commit, push, and mirror
    monitor, `GET /api/lecturas?limit=10` and the Workbench query. Steps are in the README ("Simulación en Wokwi").
    The readings table was emptied for this (decision R9-2); don't run the Postman collection just before the
    demo unless two extra rows are acceptable.
-2. **Real board (user, when the hardware is ready):** register `ESP32-05`, fill in `secrets.h`, open the
-   firewall, upload with Arduino IDE 2. Steps are in the README ("ESP32 físico").
-3. **Pull request 1** (https://github.com/danieleorozco/Backend_API_EstacionMet/pull/1, `sem5-mysql-jwt` into
-   the fork's `main`) is open. **The user merges it himself.** New commits pushed to the branch join it.
-4. **Still to ask:** what gets handed in (second half of O14).
+2. **Real board: the partner runs it on her MacBook** (round 10 of the decisions log). The sensor is a
+   **BME280** on I2C, not a DHT22. She installs MySQL and the project on her Mac, registers `ESP32-05` there,
+   fills in `secrets.h` and uploads with Arduino IDE 2. Claude gave the user the full steps for her in chat on
+   2026-12-17; the README ("ESP32 físico") has the same procedure. **The sketch has only been compiled: it has
+   not run on a board yet**, so her first run is the real test.
+3. **Pull requests.** Pull request 1 was **merged by the user** on 2026-12-17, before the BME280 commit existed.
+   **Pull request 2** (https://github.com/danieleorozco/Backend_API_EstacionMet/pull/2, `sem5-mysql-jwt` into
+   the fork's `main`) carries the BME280 change and is **open**; Claude asked whether to merge it. Until it is
+   merged, `main` has the DHT22 version of the real-board sketch, so **clone with `-b sem5-mysql-jwt`**. New
+   commits pushed to the branch join pull request 2 while it is open. If it is merged and more commits follow,
+   a new pull request is needed: check `gh pr list --repo danieleorozco/Backend_API_EstacionMet` first.
+4. The partner **accepted** the collaborator invitation (the fork has two collaborators, no pending invitation).
+5. **Still to ask:** what gets handed in (second half of O14).
 
 The API is **not running** and **no tunnel is open**. To start the API: `python -m uvicorn main:app` from the
 clone with `.venv` active.
@@ -35,10 +43,10 @@ clone with `.venv` active.
 | 6 | Docs (README, `.env.example`, `.gitignore`) | **Done** 2026-12-17 | README in Spanish, Beanstalk section rewritten for MySQL |
 | 7 | Bring up MySQL and smoke test | **Done** 2026-12-17 | Passed |
 | 8 | Postman collection + Newman run | **Done** 2026-12-17 | 31 requests, 71 assertions, 0 failures |
-| 9 | Firmware (two sketches) + compile check | **Done** 2026-12-17 | Both compile for `esp32:esp32:esp32`. **Not yet run** in Wokwi or on a board |
+| 9 | Firmware (two sketches) + compile check | **Done** 2026-12-17 | Both compile for `esp32:esp32:esp32`. Real-board sketch rewritten for the BME280 the same day. **Not yet run** in Wokwi or on a board |
 | 10 | Wokwi demo | **Waiting for the user** | He chose "later" (R9-1) |
-| 11 | Real board | **Waiting for the hardware** | `ESP32-05` is not registered yet |
-| 12 | Deliver | **Partly done** 2026-12-17 | Pull request 1 open in the fork; partner invited; "what gets handed in" still open |
+| 11 | Real board | **Waiting for the partner** | She runs it on her MacBook with a BME280 (round 10) |
+| 12 | Deliver | **Partly done** 2026-12-18 | Pull request 1 merged by the user; pull request 2 (BME280) open; partner has access; "what gets handed in" still open |
 
 ## State of the laptop (SP-HP-LT92) after session 2
 
@@ -51,10 +59,11 @@ clone with `.venv` active.
   `.env` (git-ignored), with a generated `DB_CLAVE` and `JWT_SECRETO`.
 - **Demo devices** `ESP32-01` to `ESP32-04` are registered. Their keys and an expired token are in
   `postman\EstacionMet.local.postman_environment.json` (git-ignored). `ESP32-05` (the physical board) is **not**
-  registered yet.
-- `datos_sensores` is **empty** (the 5 test rows were deleted on the user's instruction, R9-2); the next `id` is 6.
+  registered on this laptop; the partner registers it in her own database.
+- `datos_sensores` is **empty** (test rows deleted on the user's instruction, R9-2); the next `id` is 8.
 - Virtual environment: `.venv` in the clone (Python 3.14.3).
-- Arduino CLI has the ESP32 core 4.0.0, ArduinoJson 7.4.3 and DHT sensor library for ESPx 1.19.
+- Arduino CLI has the ESP32 core 4.0.0, ArduinoJson 7.4.3, DHT sensor library for ESPx 1.19 and Adafruit BME280
+  Library 2.3.0 (with Adafruit BusIO 1.17.4 and Adafruit Unified Sensor 1.2.0).
 - New tools are on PATH only in terminals opened after the installs.
 
 ## Session 2: 2026-12-17, laptop SP-HP-LT92
@@ -152,6 +161,28 @@ clone with `.venv` active.
   work.
 - The README's clone command is now a plain `git clone`, which is right once the pull request is merged. Until
   then a plain clone gets the old `main`, so use `git clone -b sem5-mysql-jwt <url>`.
+
+### Real board moved to a BME280 (round 10)
+- `firmware/esp32_real/esp32_real.ino` rewritten for a BME280 over I2C (Adafruit BME280 Library): SDA GPIO 21,
+  SCL GPIO 22, tries addresses 0x76 and 0x77, waits and reports if the sensor is missing or is a BMP280 (no
+  humidity). Everything else (token, renewal, 15 s interval, correction after the 10th reading) is unchanged.
+  The DHT22 library is no longer used by this sketch. The Wokwi sketch is unchanged.
+- **Compile check:** 1,046,041 bytes (79 %), exit 0, `esp32:esp32:esp32`, ESP32 core 4.0.0. Not run on a board.
+- API temperature limit raised from 80 to **85 °C** (`app/esquemas.py`, decision R10-2). Checked: −40 and 85
+  accepted, −40.1 and 85.1 rejected, OpenAPI shows −40 to 85.
+- Postman request 6.3: description and saved example updated to the new limit; the saved example equals the
+  live response.
+- README: BME280 wiring table and library, macOS notes (`ipconfig getifaddr en0`, `BOOT` button), new limits.
+- **Newman on the final code:** 31 requests, 71 assertions, 0 failed. The two rows that run created were
+  deleted afterwards, to keep the table empty as decided in R9-2.
+- The partner's Wi-Fi name and password were given in chat. They are **not** in the repo or in these notes.
+
+### Check that GitHub has everything (2026-12-18 UTC)
+- The user asked to make sure the changes are on GitHub. Branch on GitHub = local clone; nothing uncommitted.
+- `main` was missing the BME280 commit, because pull request 1 had been merged before it. Opened pull request 2
+  for it. See "After round 10" in `04_decisions_log.md`, which also records a pull request opened by mistake
+  against the instructor's repository from the GitHub website (closed, unmerged, not Claude's).
+- Rewrote the partner's steps in plain language, in chat.
 
 ### Still to do
 See "Next step" at the top.

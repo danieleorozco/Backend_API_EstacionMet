@@ -17,8 +17,9 @@ on the laptop SP-HP-LT92 (decision R5-2), branch `sem5-mysql-jwt`.
 | Postman desktop | User, if wanted | Only needed to browse the collection by hand. Newman (`npx newman`) runs it without Postman |
 | Arduino IDE 2 + Espressif ESP32 board package | User | For uploading to the physical board. The compile check uses arduino-cli |
 | Windows firewall rule for TCP 8000 (admin) | Ask first | For the physical board only. The laptop's Wi-Fi is categorised **Public** (see `03`) |
-| Wokwi run in the browser, wiring and flashing the real board | User | Claude prepares the files and the steps |
-| Partner: MySQL on her Mac | Partner | Only if she runs the API too |
+| Wokwi run in the browser | User | Claude prepares the files and the steps |
+| Wiring and flashing the real board (ESP32 + BME280) | **Partner, on her MacBook** (round 10) | She runs the API there too. Claude gave the user the steps in chat |
+| Partner: MySQL, Arduino IDE 2 and the project on her Mac | Partner | Needed, because she runs the API and the board |
 
 ## §2. Steps (after approval)
 
@@ -54,8 +55,9 @@ Run each verification **once, on final code** (user rule). Stop and ask whenever
     - `TOKEN_EXPIRA_MINUTOS=2`; start the API and `cloudflared tunnel --url http://localhost:8000`.
     - Paste the tunnel URL and key into the Wokwi editor; run ≥12 readings.
     - Collect evidence: serial monitor, API response, Workbench query (`05` §3, §9).
-11. **Real board**, when the hardware is ready: register `ESP32-05`, `secrets.h`, `--host 0.0.0.0`, firewall
-    rule, upload with Arduino IDE 2.
+11. **Real board**, done by the partner on her MacBook (round 10): MySQL and the project on her Mac, register
+    `ESP32-05`, `secrets.h`, `--host 0.0.0.0`, accept macOS's incoming-connections prompt, upload with
+    Arduino IDE 2. The sensor is a BME280 on I2C.
 12. **Deliver**: the branch is already pushed after every step (user instruction, 2026-12-17). Still to ask:
     O13 (partner access) and O14 (PR or merge; what gets handed in).
 

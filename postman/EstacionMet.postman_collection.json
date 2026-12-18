@@ -2454,7 +2454,7 @@
 								"lecturas"
 							]
 						},
-						"description": "El DHT22 mide de -40 a 80 °C. Con `temp = 120` responde **422**.",
+						"description": "La API acepta de -40 a 85 °C, el rango del sensor BME280. Con `temp = 120` responde **422**.",
 						"auth": {
 							"type": "bearer",
 							"bearer": [
@@ -2496,7 +2496,7 @@
 										"lecturas"
 									]
 								},
-								"description": "El DHT22 mide de -40 a 80 °C. Con `temp = 120` responde **422**.",
+								"description": "La API acepta de -40 a 85 °C, el rango del sensor BME280. Con `temp = 120` responde **422**.",
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"temp\": 120,\n    \"humedad\": 40\n}",
@@ -2517,7 +2517,7 @@
 								}
 							],
 							"cookie": [],
-							"body": "{\n    \"detail\": [\n        {\n            \"type\": \"less_than_equal\",\n            \"loc\": [\n                \"body\",\n                \"temp\"\n            ],\n            \"msg\": \"Input should be less than or equal to 80\",\n            \"input\": 120,\n            \"ctx\": {\n                \"le\": 80.0\n            }\n        }\n    ]\n}"
+							"body": "{\n    \"detail\": [\n        {\n            \"type\": \"less_than_equal\",\n            \"loc\": [\n                \"body\",\n                \"temp\"\n            ],\n            \"msg\": \"Input should be less than or equal to 85\",\n            \"input\": 120,\n            \"ctx\": {\n                \"le\": 85.0\n            }\n        }\n    ]\n}"
 						}
 					]
 				},

@@ -4,8 +4,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
-# DHT22 / AM2302: de -40 a 80 °C y de 0 a 100 % de humedad relativa.
-TEMP_MIN, TEMP_MAX = -40, 80
+# Límites del BME280: de -40 a 85 °C y de 0 a 100 % de humedad relativa.
+# El DHT22 de la simulación (hasta 80 °C) queda dentro de ese rango.
+TEMP_MIN, TEMP_MAX = -40, 85
 HUMEDAD_MIN, HUMEDAD_MAX = 0, 100
 
 ESTRICTO = ConfigDict(extra="forbid", allow_inf_nan=False)

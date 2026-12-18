@@ -1,9 +1,10 @@
-// Estación meteorológica - ESP32 físico con DHT22 / AM2302
+// Estación meteorológica - ESP32 físico con sensor BME280 (I2C)
 //
 // La placa se conecta a la red Wi-Fi local (2,4 GHz), pide un JWT con su sensor_id y su
-// clave, envía una medición cada 15 segundos a la API de FastAPI y muestra cada resultado
-// en el monitor serie (115200 baudios). Renueva el token antes de que venza. Después de la
-// décima medición consulta su última lectura y le aplica una corrección controlada.
+// clave, envía una medición de temperatura y humedad cada 15 segundos a la API de FastAPI
+// y muestra cada resultado en el monitor serie (115200 baudios). Renueva el token antes de
+// que venza. Después de la décima medición consulta su última lectura y le aplica una
+// corrección controlada.
 //
 // La API debe estar escuchando en la red local:
 //   python -m uvicorn main:app --host 0.0.0.0 --port 8000
@@ -12,13 +13,15 @@
 
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <Wire.h>
 #include <ArduinoJson.h>
-#include <DHTesp.h>
+#include <Adafruit_BME280.h>
 
 #include "secrets.h"  // WIFI_SSID, WIFI_CLAVE, API_URL, SENSOR_ID, CLAVE
 
 // ---------- Configuración ----------
-const int PIN_DHT = 15;                            // pin de datos del DHT22
+const int PIN_SDA = 21;                            // I2C del BME280: datos
+const int PIN_SCL = 22;                            // I2C del BME280: reloj
 const unsigned long INTERVALO_MS = 15000;          // una medición cada 15 s
 const unsigned long MARGEN_RENOVACION_MS = 15000;  // renovar si al token le quedan menos de 15 s
 const int LECTURAS_ANTES_DE_CORREGIR = 10;
@@ -26,7 +29,7 @@ const float CORRECCION_TEMP = -0.5;                // ajuste de calibración, en
 
 // ---------- Estado ----------
 WiFiClient cliente;
-DHTesp dht;
+Adafruit_BME280 bme;
 
 String token;
 unsigned long tokenObtenidoMs = 0;
@@ -34,6 +37,22 @@ unsigned long tokenVigenciaMs = 0;
 unsigned long ultimoEnvioMs = 0;
 int lecturasEnviadas = 0;
 bool correccionHecha = false;
+
+// ---------- Sensor ----------
+// Busca el BME280 en las dos direcciones I2C habituales: 0x76 y 0x77.
+bool iniciarSensor() {
+  if (bme.begin(0x76, &Wire) || bme.begin(0x77, &Wire)) {
+    Serial.println("[BME280] Sensor encontrado.");
+    return true;
+  }
+  uint32_t id = bme.sensorID();
+  if (id == 0x56 || id == 0x57 || id == 0x58) {
+    Serial.println("[BME280] El sensor conectado es un BMP280: no mide humedad.");
+  } else {
+    Serial.println("[BME280] No se encontró el sensor. Revise VCC, GND, SDA y SCL.");
+  }
+  return false;
+}
 
 // ---------- Wi-Fi ----------
 void conectarWiFi() {
@@ -117,15 +136,16 @@ void enviarLectura() {
     }
   }
 
-  TempAndHumidity medida = dht.getTempAndHumidity();
-  if (dht.getStatus() != DHTesp::ERROR_NONE) {
-    Serial.printf("[DHT22] Error de lectura: %s\n", dht.getStatusString());
+  float temperatura = bme.readTemperature();   // °C
+  float humedadRelativa = bme.readHumidity();  // %
+  if (isnan(temperatura) || isnan(humedadRelativa)) {
+    Serial.println("[BME280] Error de lectura.");
     return;
   }
 
   // Un decimal, igual en el monitor serie, en la API y en la base de datos.
-  String temp = String(medida.temperature, 1);
-  String humedad = String(medida.humidity, 1);
+  String temp = String(temperatura, 1);
+  String humedad = String(humedadRelativa, 1);
   JsonDocument lectura;
   lectura["temp"] = serialized(temp);
   lectura["humedad"] = serialized(humedad);
@@ -175,14 +195,18 @@ void setup() {
   delay(200);
   Serial.println("\nEstación meteorológica (ESP32 físico) - " + String(SENSOR_ID));
 
-  if (String(API_URL).indexOf("REEMPLAZAR") >= 0 || String(CLAVE).indexOf("REEMPLAZAR") >= 0) {
+  if (String(WIFI_SSID).indexOf("REEMPLAZAR") >= 0 || String(API_URL).indexOf("REEMPLAZAR") >= 0
+      || String(CLAVE).indexOf("REEMPLAZAR") >= 0) {
     Serial.println("[CONFIG] Complete secrets.h con sus datos y vuelva a cargar el programa.");
     while (true) {
       delay(1000);
     }
   }
 
-  dht.setup(PIN_DHT, DHTesp::DHT22);
+  Wire.begin(PIN_SDA, PIN_SCL);
+  while (!iniciarSensor()) {
+    delay(2000);
+  }
   conectarWiFi();
   pedirToken();
   ultimoEnvioMs = millis() - INTERVALO_MS;  // la primera medición sale de inmediato

@@ -17,7 +17,7 @@ y reemplaza Supabase por MySQL local y la autenticación de usuarios por la de d
 - Windows, Linux o macOS
 - Node.js, solo para ejecutar la colección de Postman con Newman
 - Para la simulación: una cuenta gratuita en [Wokwi](https://wokwi.com/) y `cloudflared`
-- Para la placa real: Arduino IDE 2, un ESP32 y un sensor DHT22 / AM2302
+- Para la placa real: Arduino IDE 2, un ESP32 y un sensor BME280
 
 ## Estructura
 
@@ -247,8 +247,9 @@ Detalles:
 
 - **El dispositivo se toma del JWT.** Una medición solo lleva `temp` y `humedad`; si el
   cuerpo incluye `sensor_id` u otro campo, la API responde 422.
-- **Validación.** `temp` va de -40 a 80 °C y `humedad` de 0 a 100 %, los límites del DHT22.
-  Deben ser números JSON: un texto como `"24.5"` se rechaza.
+- **Validación.** `temp` va de -40 a 85 °C y `humedad` de 0 a 100 %, los límites del BME280
+  (el DHT22 de la simulación queda dentro de ese rango). Deben ser números JSON: un texto
+  como `"24.5"` se rechaza.
 - **Listado.** `desde` y `hasta` son fechas con hora, ambas incluidas. `limit` va de 1 a 200
   (20 por defecto) y `offset` empieza en 0. El resultado va de la más reciente a la más antigua.
 - **Promedios.** `desde` y `hasta` son días opcionales. Cada elemento trae `fecha`,
@@ -370,12 +371,23 @@ Para cambiar los valores del sensor, haz clic en el DHT22 durante la simulación
 ## ESP32 físico
 
 El programa de [firmware/esp32_real](firmware/esp32_real) es independiente del de Wokwi:
-se conecta a tu Wi-Fi y llama a la API por HTTP dentro de la red local.
+lee un sensor BME280, se conecta a tu Wi-Fi y llama a la API por HTTP dentro de la red local.
+Del BME280 solo se usan la temperatura y la humedad.
 
-1. Conecta el DHT22: `VCC` a `3V3`, `GND` a `GND` y datos al GPIO 15. Un sensor sin módulo
-   necesita una resistencia de 10 kΩ entre datos y `3V3`.
+1. Conecta el BME280 por I2C, con la placa desconectada del computador:
+
+   | BME280 | ESP32 |
+   |---|---|
+   | `VIN` o `VCC` | `3V3` |
+   | `GND` | `GND` |
+   | `SDA` (o `SDI`) | GPIO 21 |
+   | `SCL` (o `SCK`) | GPIO 22 |
+
+   Si el módulo tiene los pines `CSB` y `SDO`, déjalos sin conectar. El programa busca el
+   sensor en las direcciones `0x76` y `0x77`. Un BMP280 se ve igual pero no mide humedad:
+   el programa lo avisa en el monitor serie.
 2. En Arduino IDE 2 instala la placa **esp32** de Espressif Systems y las librerías
-   `DHT sensor library for ESPx` y `ArduinoJson`.
+   `Adafruit BME280 Library` (acepta instalar sus dependencias) y `ArduinoJson`.
 3. Registra `ESP32-05` (paso 6 de la instalación) y guarda su clave.
 4. Copia `secrets.example.h` como `secrets.h` en la misma carpeta y escribe el nombre y la
    contraseña del Wi-Fi, la dirección de la API y la clave. El ESP32 solo usa redes de
@@ -394,10 +406,11 @@ se conecta a tu Wi-Fi y llama a la API por HTTP dentro de la red local.
 
    La regla aplica a redes marcadas como privadas. En macOS, acepta el aviso de conexiones
    entrantes de Python.
-7. En `API_URL` usa la dirección IPv4 del computador (`ipconfig` en Windows), por ejemplo
-   `http://192.168.1.50:8000`.
-8. Selecciona la placa **ESP32 Dev Module**, carga el programa y abre el monitor serie a
-   115200 baudios.
+7. En `API_URL` usa la dirección IPv4 del computador (`ipconfig` en Windows,
+   `ipconfig getifaddr en0` en macOS), por ejemplo `http://192.168.1.50:8000`.
+8. Selecciona la placa **ESP32 Dev Module** y el puerto de la placa, carga el programa y
+   abre el monitor serie a 115200 baudios. Si la carga se queda en `Connecting...`, mantén
+   presionado el botón `BOOT` de la placa hasta que empiece.
 
 Si la placa no llega a la API, revisa que ambos estén en la misma red. Las redes de
 invitados suelen aislar los equipos entre sí; un punto de acceso del teléfono sirve.
@@ -423,6 +436,8 @@ Las mismas mediciones deben coincidir en tres lugares:
    ORDER BY id DESC
    LIMIT 10;
    ```
+
+Para la placa real, usa `'ESP32-05'` en la consulta y el token de ese dispositivo.
 
 La fila corregida es la única con `updated_at` distinto de `NULL`.
 

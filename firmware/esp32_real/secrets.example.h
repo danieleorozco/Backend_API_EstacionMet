@@ -6,7 +6,7 @@
 #define WIFI_CLAVE "REEMPLAZAR"
 
 // Dirección IPv4 del computador que ejecuta la API, en la misma red, sin barra final.
-// En Windows se consulta con ipconfig; en macOS, en Ajustes > Red.
+// En Windows se consulta con ipconfig; en macOS, con: ipconfig getifaddr en0
 #define API_URL "http://REEMPLAZAR:8000"
 
 // Dispositivo registrado con: python -m scripts.registrar_sensor ESP32-05 --permisos ...

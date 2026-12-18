@@ -30,7 +30,7 @@ Backend_API_EstacionMet/
 │  ├─ EstacionMet.postman_collection.json
 │  └─ EstacionMet.postman_environment.json   # marcadores; las claves reales solo en una copia local ignorada
 ├─ firmware/
-│  ├─ esp32_real/             # ESP32 físico + DHT22, red local, http
+│  ├─ esp32_real/             # ESP32 físico + BME280, red local, http
 │  │  ├─ esp32_real.ino
 │  │  └─ secrets.example.h    # copiar a secrets.h (ignorado por git)
 │  └─ wokwi/                  # simulación, Wokwi-GUEST, túnel https
@@ -102,7 +102,8 @@ Notes:
   also sets `created_at` / `updated_at` itself from `datetime.now(timezone.utc)`, and every connection runs
   `SET time_zone = '+00:00'` (PyMySQL `init_command`), so `DATE()` grouping is in UTC.
 - `permisos` maps to SQLAlchemy `sqlalchemy.dialects.mysql.SET` and comes back as a Python `set`.
-- No `presion` column (DHT22, decision R2-4). Column names `temp` / `humedad` / `created_at` follow the repo.
+- No `presion` column (decision R2-4; confirmed in R10-1 after the real board moved to a BME280, which could
+  measure it). Column names `temp` / `humedad` / `created_at` follow the repo.
 - `sql/permisos.sql` [O3]: `CREATE USER 'estacion_api'@'localhost' IDENTIFIED BY '...'`; `GRANT SELECT, INSERT, UPDATE
   ON estacion_met.* TO 'estacion_api'@'localhost'`. No DELETE and no DDL.
 - Evidence query for the 10 readings:
@@ -117,7 +118,7 @@ All have `model_config = ConfigDict(extra="forbid", allow_inf_nan=False)` (repo 
 |---|---|
 | `CredencialesDispositivo` | `sensor_id: str` (1–50 chars), `clave: SecretStr` (1–256) |
 | `Token` | `access_token: str`, `token_type: Literal["bearer"]`, `expires_in: int` (seconds); same shape as the repo's `Sesion` |
-| `LecturaNueva` | `temp: float` (−40…80), `humedad: float` (0…100); both required; **any other key, including `sensor_id`, gets 422** (R3-3) |
+| `LecturaNueva` | `temp: float` (−40…85, the BME280's limits, decision R10-2), `humedad: float` (0…100); both required; **any other key, including `sensor_id`, gets 422** (R3-3) |
 | `LecturaCorreccion` | `temp: float \| None`, `humedad: float \| None` (same ranges); ≥1 field required ("Indique al menos un campo", repo text); explicit `null` gets 422 |
 | `Lectura` (response) | `id`, `sensor_id`, `temp`, `humedad`, `created_at`, `updated_at \| None`; `from_attributes=True`; naive datetimes from MySQL get UTC tzinfo attached, so JSON shows `...Z` |
 | `PromedioDiario` | `fecha: date` (UTC day), `temp_promedio: float`, `humedad_promedio: float` (2 decimals), `total_lecturas: int` |
@@ -281,13 +282,14 @@ response shape, plus a **saved example response** (documentation, P9).
 ## 9. Firmware (Arduino C++, two separate sketches)
 
 Behaviour both sketches implement, each in its own self-contained code:
-1. `Serial.begin(115200)`; DHT22 via **DHTesp** ("DHT sensor library for ESPx", Wokwi's recommended library);
-   JSON via **ArduinoJson** (v7).
+1. `Serial.begin(115200)`; JSON via **ArduinoJson** (v7). Sensor: in Wokwi a DHT22 via **DHTesp** ("DHT sensor
+   library for ESPx", Wokwi's recommended library); on the real board a **BME280 over I2C** via the **Adafruit
+   BME280 Library** (round 10), temperature and humidity only.
 2. Connect to Wi-Fi and print the IP; reconnect if it drops.
 3. `POST /api/auth/token` with JSON `{sensor_id, clave}`; store the token, `expires_in` and the `millis()` it was obtained.
 4. Every `INTERVALO_MS = 15000`:
    - Renew the token if fewer than 15 s are left (overflow-safe `millis()` arithmetic).
-   - Read the DHT22; if the status is an error, print it and skip this cycle.
+   - Read the sensor; if the reading is an error, print it and skip this cycle.
    - `POST /api/lecturas` `{"temp": t, "humedad": h}` (1 decimal).
    - On **401**, get a new token and retry once.
    - Print every request's method, route, status and JSON body.
@@ -314,7 +316,7 @@ Serial lines (Spanish), e.g.:
 | HTTP client | `WiFiClientSecure` + **`setCACert(<root certificate>)`** [O8, decided R8-2: verify the tunnel's certificate; no `setInsecure()`] | plain `WiFiClient` |
 | Credentials | constants at the top; key is a **placeholder** in git, real key pasted only in the Wokwi editor [O9] | `secrets.h` (git-ignored), with a `secrets.example.h` template |
 | Device | `ESP32-01` | its own device, **`ESP32-05`** [O11, decided R7-4] |
-| Extras | `diagram.json`: `board-esp32-devkit-c-v4` + `wokwi-dht22` (VCC→3V3, GND→GND, SDA→GPIO 15); `libraries.txt`: `DHT sensor library for ESPx`, `ArduinoJson` | Arduino IDE 2 + Espressif ESP32 board package; same libraries via Library Manager; bare DHT22 needs a 10 kΩ pull-up on data (most modules have one) |
+| Extras | `diagram.json`: `board-esp32-devkit-c-v4` + `wokwi-dht22` (VCC→3V3, GND→GND, SDA→GPIO 15); `libraries.txt`: `DHT sensor library for ESPx`, `ArduinoJson` | Arduino IDE 2 + Espressif ESP32 board package; `Adafruit BME280 Library` (with its dependencies) and `ArduinoJson` via Library Manager; BME280 wired VIN→3V3, GND→GND, SDA→GPIO 21, SCL→GPIO 22; the sketch tries addresses 0x76 and 0x77 and says so if the part is a BMP280 (no humidity) |
 
 **Demo for W8:**
 1. `TOKEN_EXPIRA_MINUTOS=2`; run the API and the tunnel; run Wokwi for ≥12 readings (~3 min, which includes ≥1 renewal).
