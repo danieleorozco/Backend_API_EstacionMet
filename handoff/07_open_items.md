@@ -37,6 +37,6 @@ first, last option "Let me type my own answer". Tick each item and copy the answ
   write access on 2026-12-17; the invitation is pending until she accepts.
 - [x] **O14 Delivery, first half.** **Pull request inside the fork (R9-4):** pull request 1, `sem5-mysql-jwt`
   into `main`, **merged by the user on 2026-12-17**. Pull request 2 (the BME280 change, pushed after that merge)
-  is open; whether Claude merges it or the user does was asked on 2026-12-18.
+  was **merged by the user on 2026-12-18 (UTC)**. Later commits on the branch need a new pull request each time.
 - [ ] **O14 Delivery, second half (still open).** What gets handed in: repo link, Postman export, screenshots
   of the serial monitor / Postman / Workbench?

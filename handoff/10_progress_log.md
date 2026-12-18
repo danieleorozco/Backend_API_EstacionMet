@@ -18,12 +18,13 @@ what comes next. Update it after every build step, then commit, push, and mirror
    fills in `secrets.h` and uploads with Arduino IDE 2. Claude gave the user the full steps for her in chat on
    2026-12-17; the README ("ESP32 físico") has the same procedure. **The sketch has only been compiled: it has
    not run on a board yet**, so her first run is the real test.
-3. **Pull requests.** Pull request 1 was **merged by the user** on 2026-12-17, before the BME280 commit existed.
-   **Pull request 2** (https://github.com/danieleorozco/Backend_API_EstacionMet/pull/2, `sem5-mysql-jwt` into
-   the fork's `main`) carries the BME280 change and is **open**; Claude asked whether to merge it. Until it is
-   merged, `main` has the DHT22 version of the real-board sketch, so **clone with `-b sem5-mysql-jwt`**. New
-   commits pushed to the branch join pull request 2 while it is open. If it is merged and more commits follow,
-   a new pull request is needed: check `gh pr list --repo danieleorozco/Backend_API_EstacionMet` first.
+3. **Pull requests.** The user merged pull request 1 (the project) on 2026-12-17 and pull request 2 (the BME280
+   change) on 2026-12-18 00:59 UTC. **`main` has all the code**, so a plain `git clone` works. Commits pushed
+   to `sem5-mysql-jwt` after a merge are not in `main` until a new pull request is opened and merged: check
+   `gh pr list --repo danieleorozco/Backend_API_EstacionMet` and
+   `gh api repos/danieleorozco/Backend_API_EstacionMet/compare/main...sem5-mysql-jwt`. Claude opens the pull
+   requests (always with `--repo danieleorozco/Backend_API_EstacionMet`); the user merges them. Pull request 3
+   carries the notes written after the second merge.
 4. The partner **accepted** the collaborator invitation (the fork has two collaborators, no pending invitation).
 5. **Still to ask:** what gets handed in (second half of O14).
 
@@ -46,7 +47,7 @@ clone with `.venv` active.
 | 9 | Firmware (two sketches) + compile check | **Done** 2026-12-17 | Both compile for `esp32:esp32:esp32`. Real-board sketch rewritten for the BME280 the same day. **Not yet run** in Wokwi or on a board |
 | 10 | Wokwi demo | **Waiting for the user** | He chose "later" (R9-1) |
 | 11 | Real board | **Waiting for the partner** | She runs it on her MacBook with a BME280 (round 10) |
-| 12 | Deliver | **Partly done** 2026-12-18 | Pull request 1 merged by the user; pull request 2 (BME280) open; partner has access; "what gets handed in" still open |
+| 12 | Deliver | **Partly done** 2026-12-18 | Pull requests 1 and 2 merged by the user, so `main` has all the code; partner has access and a context file for her assistant; "what gets handed in" still open |
 
 ## State of the laptop (SP-HP-LT92) after session 2
 
@@ -198,6 +199,7 @@ clone with `.venv` active.
   short Wokwi and Postman procedures.
 - The annexes are copies of the repo files as of commit `db60acf`. **If the real-board sketch changes, rebuild
   the file** or tell the partner the annex is out of date.
+- The file tells her to use a plain `git clone` (`main`), which is correct since the user merged pull request 2.
 
 ### Still to do
 See "Next step" at the top.
