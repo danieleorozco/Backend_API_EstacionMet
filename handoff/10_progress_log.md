@@ -18,9 +18,14 @@ what comes next. Update it after every build step, then commit, push, and mirror
    fills in `secrets.h` and uploads with Arduino IDE 2. Claude gave the user the full steps for her in chat on
    2026-12-17; the README ("ESP32 físico") has the same procedure. **The sketch has only been compiled: it has
    not run on a board yet**, so her first run is the real test.
-3. **Pull request 1** (https://github.com/danieleorozco/Backend_API_EstacionMet/pull/1, `sem5-mysql-jwt` into
-   the fork's `main`) is open. **The user merges it himself.** New commits pushed to the branch join it.
-4. **Still to ask:** what gets handed in (second half of O14).
+3. **Pull requests.** Pull request 1 was **merged by the user** on 2026-12-17, before the BME280 commit existed.
+   **Pull request 2** (https://github.com/danieleorozco/Backend_API_EstacionMet/pull/2, `sem5-mysql-jwt` into
+   the fork's `main`) carries the BME280 change and is **open**; Claude asked whether to merge it. Until it is
+   merged, `main` has the DHT22 version of the real-board sketch, so **clone with `-b sem5-mysql-jwt`**. New
+   commits pushed to the branch join pull request 2 while it is open. If it is merged and more commits follow,
+   a new pull request is needed: check `gh pr list --repo danieleorozco/Backend_API_EstacionMet` first.
+4. The partner **accepted** the collaborator invitation (the fork has two collaborators, no pending invitation).
+5. **Still to ask:** what gets handed in (second half of O14).
 
 The API is **not running** and **no tunnel is open**. To start the API: `python -m uvicorn main:app` from the
 clone with `.venv` active.
@@ -41,7 +46,7 @@ clone with `.venv` active.
 | 9 | Firmware (two sketches) + compile check | **Done** 2026-12-17 | Both compile for `esp32:esp32:esp32`. Real-board sketch rewritten for the BME280 the same day. **Not yet run** in Wokwi or on a board |
 | 10 | Wokwi demo | **Waiting for the user** | He chose "later" (R9-1) |
 | 11 | Real board | **Waiting for the partner** | She runs it on her MacBook with a BME280 (round 10) |
-| 12 | Deliver | **Partly done** 2026-12-17 | Pull request 1 open in the fork; partner invited; "what gets handed in" still open |
+| 12 | Deliver | **Partly done** 2026-12-18 | Pull request 1 merged by the user; pull request 2 (BME280) open; partner has access; "what gets handed in" still open |
 
 ## State of the laptop (SP-HP-LT92) after session 2
 
@@ -171,6 +176,13 @@ clone with `.venv` active.
 - **Newman on the final code:** 31 requests, 71 assertions, 0 failed. The two rows that run created were
   deleted afterwards, to keep the table empty as decided in R9-2.
 - The partner's Wi-Fi name and password were given in chat. They are **not** in the repo or in these notes.
+
+### Check that GitHub has everything (2026-12-18 UTC)
+- The user asked to make sure the changes are on GitHub. Branch on GitHub = local clone; nothing uncommitted.
+- `main` was missing the BME280 commit, because pull request 1 had been merged before it. Opened pull request 2
+  for it. See "After round 10" in `04_decisions_log.md`, which also records a pull request opened by mistake
+  against the instructor's repository from the GitHub website (closed, unmerged, not Claude's).
+- Rewrote the partner's steps in plain language, in chat.
 
 ### Still to do
 See "Next step" at the top.

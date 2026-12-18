@@ -264,6 +264,25 @@ BME280 measures up to 85 °C. Which temperature limits should the API accept?*
 Options: -40 to 85 °C (Recommended) / Keep -40 to 80 °C / Let me type my own answer.
 **Answer:** "-40 to 85 °C (Recommended)". This replaces the −40…80 °C limit of R2-4. Humidity stays 0…100 %.
 
+## After round 10 (2026-12-18 UTC, same working session)
+
+- **The user merged pull request 1 himself** (2026-12-17 23:25 UTC), before the BME280 commit was pushed. So
+  `main` had the whole project but still the DHT22 version of the real-board sketch and the 80 °C limit.
+- **User instruction** (verbatim): "ensure that the changes are in the GH repo and make the steps written out
+  with more explanation and less technical language."
+- What Claude did: confirmed the branch on GitHub equals the local clone; found that `main` was missing exactly
+  one commit (the BME280 change); **opened pull request 2** inside the fork (`sem5-mysql-jwt` into `main`) for
+  it; asked the user whether Claude should merge it or he will. **Until it is merged, clone with
+  `-b sem5-mysql-jwt`** to get the BME280 version.
+- The steps for the partner were rewritten in plain language and given to the user in chat (they contain her
+  Wi-Fi details, so they are not in this public folder). The README's "ESP32 físico" section has the same
+  procedure.
+- **For the record:** a pull request against the *instructor's* repository was opened from the user's GitHub
+  account on the GitHub website at 2026-12-18 00:49 UTC and closed by the same account three minutes later,
+  unmerged. Claude did not open it and has not touched it. GitHub's "Compare & pull request" button on a fork
+  targets the original repository by default; the base repository must be changed to the fork by hand. The rule
+  stands: nothing is pushed to or opened against the instructor's repository.
+
 ## Still open
 
 - **What gets handed in** (the second half of O14): repo link, Postman export, screenshots of the serial
