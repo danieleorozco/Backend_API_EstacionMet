@@ -272,8 +272,18 @@ Options: -40 to 85 °C (Recommended) / Keep -40 to 80 °C / Let me type my own a
   with more explanation and less technical language."
 - What Claude did: confirmed the branch on GitHub equals the local clone; found that `main` was missing exactly
   one commit (the BME280 change); **opened pull request 2** inside the fork (`sem5-mysql-jwt` into `main`) for
-  it; asked the user whether Claude should merge it or he will. **Until it is merged, clone with
-  `-b sem5-mysql-jwt`** to get the BME280 version.
+  it; asked the user whether Claude should merge it or he will. **The user merged pull request 2 himself**
+  (2026-12-18 00:59 UTC), so `main` now has the BME280 version and a plain `git clone` gets it. The pattern so
+  far: Claude opens pull requests inside the fork, the user merges them.
+- **User instruction** (verbatim): "produce one more file (in my Downloads is fine) that will help orient her
+  Claude Desktop agent (she does not have Claude Code) on how she should setup everything on her end, as this is
+  in relation to: the repository you have created (since her Claude Desktop will not have access to view this),
+  all of the hardware and software that she must setup (given she is also on MacOS), and the overall objective
+  of the homework assignment as we understand it and as we have developed it thus far. (also keep in mind her
+  native language is Spanish). This file she should be able to drop it into her Claude session to help her
+  reach the objective with respect to all that I have previously mentioned." Done: see "Context file for the
+  partner's Claude Desktop" in `10_progress_log.md`. Claude's choices, told to the user: the file is in
+  Spanish, and her Wi-Fi password is left as a placeholder in it.
 - The steps for the partner were rewritten in plain language and given to the user in chat (they contain her
   Wi-Fi details, so they are not in this public folder). The README's "ESP32 físico" section has the same
   procedure.
